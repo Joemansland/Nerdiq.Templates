@@ -16,7 +16,15 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 
 $root = Split-Path $PSScriptRoot -Parent
-$work = Join-Path ([System.IO.Path]::GetTempPath()) ('nerdiq-' + [guid]::NewGuid())
+
+$tempRoot = [System.IO.Path]::GetTempPath()
+
+# Resolve symbolic links in the temporary directory path on macOS.
+if ($IsMacOS) {
+    $tempRoot = (& realpath $tempRoot).Trim()
+}
+
+$work = Join-Path $tempRoot ('nerdiq-' + [guid]::NewGuid())
 $packages = Join-Path $work 'packages'
 $hive = Join-Path $work 'template-hive'
 $destination = Join-Path $root 'artifacts/validated'
