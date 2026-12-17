@@ -1,0 +1,68 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Template package metadata -->
+  <PropertyGroup>
+    <PackageId>Nerdiq.Templates</PackageId>
+    <PackageVersion>0.1.0</PackageVersion>
+    <PackageType>Template</PackageType>
+    <Title>Nerdiq .NET Templates</Title>
+    <Description>Opinionated, production-oriented .NET application templates with async-first execution, dependency injection, structured logging, configuration management, and graceful shutdown.</Description>
+    <PackageTags>dotnet;templates;console;cli;automation;nerdiq</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/Joemansland/Nerdiq.Templates</PackageProjectUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <!-- Package templates without compiling application code -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>true</IsPackable>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <NoBuild>true</NoBuild>
+    <NoDefaultExcludes>true</NoDefaultExcludes>
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+  </PropertyGroup>
+
+  <!-- Prevent local, generated, and potentially sensitive files
+     from being included in the distributable package. -->
+  <PropertyGroup>
+    <TemplatePackageExcludes>
+      templates/**/bin/**;
+      templates/**/Bin/**;
+      templates/**/obj/**;
+      templates/**/Obj/**;
+      templates/**/artifacts/**;
+      templates/**/.vs/**;
+      templates/**/.idea/**;
+      templates/**/.git/**;
+      templates/**/*.user;
+      templates/**/*.suo;
+      templates/**/appsettings.Local.json;
+      templates/**/appsettings.*.Local.json;
+      templates/**/.env;
+      templates/**/.env.*;
+      templates/**/*.pfx;
+      templates/**/*.p12;
+      templates/**/*.key;
+      templates/**/*.pem;
+      templates/**/.DS_Store;
+      templates/**/Thumbs.db;
+      templates/**/*.nupkg;
+      templates/**/*.snupkg
+    </TemplatePackageExcludes>
+  </PropertyGroup>
+
+  <!-- Include distributable template sources -->
+  <ItemGroup>
+    <Content Include="templates/**/*"
+             Exclude="$(TemplatePackageExcludes)"
+             Pack="true"
+             PackagePath="content/" />
+
+    <None Include="README.md"
+          Pack="true"
+          PackagePath="/" />
+  </ItemGroup>
+
+</Project>

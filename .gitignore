@@ -1,0 +1,166 @@
+# ============================================================
+# Development & Tooling
+# ============================================================
+
+# Build output
+[Bb]in/
+[Oo]bj/
+artifacts/
+publish/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.rsuser
+*.userosscache
+*.sln.docstates
+
+# Visual Studio Code
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# JetBrains Rider / ReSharper
+.idea/
+_ReSharper*/
+*.[Rr]e[Ss]harper
+*.DotSettings.user
+*.sln.iml
+
+# Test results
+[Tt]est[Rr]esult*/
+*.trx
+
+# Code coverage
+*.coverage
+*.coveragexml
+coverage*.json
+coverage*.xml
+coverage*.info
+coverage/
+lcov.info
+
+# BenchmarkDotNet
+BenchmarkDotNet.Artifacts/
+
+# NuGet packages
+*.nupkg
+*.snupkg
+
+# MSBuild
+*.binlog
+
+# Logs
+[Ll]ogs/
+*.log
+
+# Temporary files
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+~$*
+*~
+
+# OS-generated files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+
+# ============================================================
+# Security Baseline
+# Secrets, Credentials and Cryptographic Material
+# ============================================================
+
+# Private keys and cryptographic material
+*.key
+*.keys
+*.priv
+*.rsa
+*.key.json
+*.pem
+*.der
+*.pk8
+*.ppk
+*.snk
+*.rnd
+
+# Certificate containers and key stores
+*.pfx
+*.p12
+*.pkcs12
+*.jks
+*.keystore
+*.truststore
+*.kdb
+*.kdbx
+
+# Certificates and certificate signing requests
+# Excluded by default for certificate lifecycle management.
+*.crt
+*.cer
+*.ca
+*.csr
+
+# SSH private keys and local SSH configuration
+.ssh/
+*.ssh
+*.ssh-key
+id_rsa
+id_dsa
+id_ecdsa
+id_ed25519
+id_ecdsa_sk
+id_ed25519_sk
+
+# Environment variables and secrets
+.env
+.env.*
+.envrc
+secrets.json
+
+# Environment configuration templates
+# Templates must not contain actual secrets.
+!.env.example
+!.env.template
+!.env.sample
+
+# Local application configuration
+appsettings.Local.json
+appsettings.*.Local.json
+
+# Azure and .NET local configuration
+local.settings.json
+*.publishsettings
+*.pubxml.user
+
+# Package manager credentials and local configuration
+.npmrc.local
+.pypirc
+.netrc
+_netrc
+
+# ============================================================
+# Project-specific Security Rules
+# ============================================================
+
+.key-mrc
+
+
+# ============================================================
+# Approved Security Exceptions
+# ============================================================
+# Exceptions must be explicitly justified, documented and
+# reviewed as part of the pull request process.
+#
+# Only non-sensitive artifacts may be included.
+#
+# Example: static public certificates used as test fixtures.
+#
+# !/tests/CertificateValidation.Tests/Fixtures/expired.crt
+# !/tests/CertificateValidation.Tests/Fixtures/self-signed.crt

@@ -1,0 +1,92 @@
+# Normalize text files and use LF by default
+* text=auto eol=lf
+
+# Windows-specific scripts
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Shell and PowerShell scripts
+*.sh text eol=lf
+*.ps1 text
+*.psm1 text
+*.psd1 text
+
+# .NET source files
+*.cs text diff=csharp
+*.csx text diff=csharp
+
+# .NET project and solution files
+*.csproj text
+*.fsproj text
+*.vbproj text
+*.sln text
+*.slnx text
+*.props text
+*.targets text
+*.nuspec text
+*.resx text
+
+# Configuration and documentation
+*.json text
+*.xml text
+*.yaml text
+*.yml text
+*.toml text
+*.config text
+*.md text
+*.txt text
+*.editorconfig text
+*.gitignore text
+*.gitattributes text
+
+# Web source files
+*.html text
+*.css text
+*.scss text
+*.js text
+*.jsx text
+*.ts text
+*.tsx text
+
+# Vector graphics and diagrams
+*.svg text
+*.svgz binary
+*.mmd text
+*.mermaid text
+*.drawio text
+
+# Raster graphics
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.bmp binary
+*.tiff binary
+
+# Documents
+*.pdf binary
+*.docx binary
+*.xlsx binary
+*.pptx binary
+
+# Archives and packages
+*.zip binary
+*.7z binary
+*.gz binary
+*.nupkg binary
+*.snupkg binary
+
+# Compiled binaries and debug symbols
+*.dll binary
+*.exe binary
+*.pdb binary
+*.so binary
+*.dylib binary
+
+# Fonts
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary
