@@ -7,53 +7,94 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: nuget-publish-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  publish:
-    name: Validate and publish NuGet package
+  validate:
+    name: Validate NuGet package
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment: release
-
-    permissions:
-      contents: read
-      id-token: write
 
     steps:
-      - name: Checkout release tag
+      - name: Checkout release commit
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
+
+      - name: Validate release tag and commit
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+
+          $tag = $env:GITHUB_REF_NAME
+
+          if ($env:GITHUB_REF_TYPE -ne 'tag') {
+              throw "Expected a release tag."
+          }
+
+          if ($tag -cnotmatch '^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-(0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?$') {
+              throw "Invalid release tag: $tag"
+          }
+
+          git merge-base --is-ancestor HEAD origin/main
+
+          Write-Host "Release tag validated: $tag"
+
+          $version = $tag.Substring(1)
+          "PACKAGE_VERSION=$version" >> $env:GITHUB_ENV
 
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
 
-      - name: Pack and validate
+      - name: Pack and validate template package
         shell: pwsh
         run: |
-          $tag = $env:GITHUB_REF_NAME
+          ./scripts/Test-PackageHardening.ps1 `
+              -PackageVersion $env:PACKAGE_VERSION
 
-          if ($tag -cnotmatch '^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$') {
-              throw "Invalid release tag: $tag"
-          }
-
-          $version = $tag.Substring(1)
-
-          ./scripts/Test-PackageHardening.ps1 -PackageVersion $version
-
-      - name: NuGet login
-        id: login
-        uses: NuGet/login@v1
+      - name: Upload validated package
+        uses: actions/upload-artifact@v4
         with:
-          user: ${{ secrets.NUGET_USER }}
+          name: validated-nuget-package
+          path: artifacts/validated/*.nupkg
+          if-no-files-found: error
+          retention-days: 7
 
-      - name: Publish validated package
+  publish:
+    name: Publish validated NuGet package
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: nuget
+
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Download validated package
+        uses: actions/download-artifact@v4
+        with:
+          name: validated-nuget-package
+          path: artifacts/validated
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Verify package artifact
         shell: pwsh
-        env:
-          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
         run: |
+          $ErrorActionPreference = 'Stop'
+
           $packages = @(
               Get-ChildItem `
                   -LiteralPath 'artifacts/validated' `
@@ -65,6 +106,22 @@ jobs:
               throw "Expected exactly one validated NuGet package."
           }
 
-          dotnet nuget push $packages[0].FullName `
+          "PACKAGE_PATH=$($packages[0].FullName)" >> $env:GITHUB_ENV
+
+      - name: NuGet login
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ vars.NUGET_USER }}
+
+      - name: Publish validated package
+        shell: pwsh
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+
+          dotnet nuget push $env:PACKAGE_PATH `
               --api-key $env:NUGET_API_KEY `
               --source https://api.nuget.org/v3/index.json
