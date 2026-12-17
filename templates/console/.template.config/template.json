@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json.schemastore.org/template.json",
+  "author": "Joachim Buehler",
+  "classifications": [ "Console", "CLI", "Automation" ],
+  "identity": "Nerdiq.Templates.Console",
+  "name": "Nerdiq Console Application",
+  "shortName": "nerdiq-console",
+  "sourceName": "NerdiqConsole",
+  "preferNameDirectory": true,
+  "tags": {
+    "language": "C#",
+    "type": "project"
+  },
+  "symbols": {
+    "applicationName": {
+      "type": "derived",
+      "valueSource": "name",
+      "valueTransform": "identity",
+      "replaces": "NerdiqApplicationName"
+    }
+  },
+  "guids": [
+    "71d12bc8-cc2e-46f8-bb29-4dfbb47e6fa1"
+  ],
+  "sources": [
+    {
+      "exclude": [
+        "**/[Bb]in/**",
+        "**/[Oo]bj/**",
+        "**/.template.config/**",
+        "**/.vs/**"
+      ]
+    }
+  ]
+}
