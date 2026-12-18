@@ -7,6 +7,7 @@
 
 Opinionated, production-oriented .NET application templates with async-first execution, dependency injection, structured logging, convention-based configuration, and graceful shutdown.
 
+
 ## Overview
 
 Nerdiq.Templates bridges the gap between minimal .NET project templates and full application frameworks. It provides a practical engineering foundation while leaving developers in control of their source code, dependencies, and architecture.
@@ -57,7 +58,6 @@ dotnet new install Nerdiq.Templates
 
 For an unreleased version, follow the local development instructions below.
 
-
 ### Usage
 
 ```sh
@@ -96,6 +96,7 @@ in `ServiceCollectionExtensions`.
 
 Introduce dedicated services and abstractions as application
 complexity grows.
+
 
 ## Configuration
 
@@ -252,5 +253,3 @@ Licensed under the [MIT License](LICENSE).
 ## Author
 
 **nerdiq - Joachim Buehler** · [GitHub](https://github.com/Joemansland)
-
-See [design philosophy](docs/design-philosophy.md) and [release setup](docs/releasing.md).

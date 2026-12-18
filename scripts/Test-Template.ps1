@@ -53,6 +53,7 @@ function Write-Success {
     Write-Host "[PASS] $Message" -ForegroundColor Green
 }
 
+
 function Test-PackageContent {
     param(
         [Parameter(Mandatory)]
@@ -68,64 +69,115 @@ function Test-PackageContent {
     try {
         $entries = @(
             $archive.Entries |
-                ForEach-Object { $_.FullName.Replace('\', '/') }
-        )
-
-        # Detect packaging regressions independently of MSBuild
-        # exclusion rules.
-        $forbiddenPatterns = @(
-            '(^|/)(bin|obj|artifacts|\.vs|\.idea|\.git)(/|$)'
-            '\.(user|suo)$'
-            '(^|/)appsettings(\.[^/]+)?\.Local\.json$'
-            '(^|/)\.env(\.[^/]*)?$'
-            '\.(pfx|p12|key|pem)$'
-            '(^|/)(\.DS_Store|Thumbs\.db)$'
-            '\.(nupkg|snupkg)$'
-        )
-
-        $violations = @(
-            foreach ($entry in $entries) {
-                foreach ($pattern in $forbiddenPatterns) {
-                    if ($entry -match $pattern) {
-                        $entry
-                        break
-                    }
+                ForEach-Object {
+                    $_.FullName.Replace('\', '/')
                 }
-            }
         )
 
-        if ($violations.Count -gt 0) {
-            throw @"
-Forbidden files detected in template package:
-
-$($violations -join [Environment]::NewLine)
-"@
-        }
-
-        # Ensure essential template files are present.
+        # Define the expected package content independently
+        # of the MSBuild packaging configuration.
         $requiredEntries = @(
             'README.md'
+
+            # NuGet package metadata
+            'Nerdiq.Templates.nuspec'
+            '[Content_Types].xml'
+            '_rels/.rels'
+
+            # Template metadata
             'content/console/.template.config/template.json'
+
+            # Template root
             'content/console/NerdiqConsole.csproj'
             'content/console/Program.cs'
-            'content/console/Application/ExitCodes.cs'
-            'content/console/Application/IRunner.cs'
-            'content/console/Application/Runner.cs'
-            'content/console/Configuration/ApplicationOptions.cs'
-            'content/console/DependencyInjection/ServiceCollectionExtensions.cs'
-            'content/console/Properties/launchSettings.json'
             'content/console/appsettings.json'
             'content/console/appsettings.Development.json'
             'content/console/.editorconfig'
             'content/console/.gitattributes'
             'content/console/.gitignore'
             'content/console/README.md'
+
+            # Application
+            'content/console/Application/ExitCodes.cs'
+            'content/console/Application/IRunner.cs'
+            'content/console/Application/Runner.cs'
+
+            # Configuration
+            'content/console/Configuration/ApplicationOptions.cs'
+
+            # Dependency injection
+            'content/console/DependencyInjection/ServiceCollectionExtensions.cs'
+
+            # Development tooling
+            'content/console/Properties/launchSettings.json'
         )
 
-        foreach ($requiredEntry in $requiredEntries) {
-            if ($entries -cnotcontains $requiredEntry) {
-                throw "Missing package entry: $requiredEntry"
+        # NuGet generates a core properties file with
+        # a non-deterministic file name.
+        $corePropertiesPattern = '\Apackage/services/metadata/core-properties/[^/]+\.psmdcp\z'
+
+        # Reject duplicate archive entries.
+        $duplicates = @(
+            $entries |
+                Group-Object -CaseSensitive |
+                Where-Object { $_.Count -gt 1 }
+        )
+
+        if ($duplicates.Count -gt 0) {
+            throw @"
+Duplicate package entries detected:
+
+$($duplicates.Name -join [Environment]::NewLine)
+"@
+        }
+
+        # Reject missing required entries.
+        $missingEntries = @(
+            foreach ($requiredEntry in $requiredEntries) {
+                if ($entries -cnotcontains $requiredEntry) {
+                    $requiredEntry
+                }
             }
+        )
+
+        if ($missingEntries.Count -gt 0) {
+            throw @"
+Missing required package entries:
+
+$($missingEntries -join [Environment]::NewLine)
+"@
+        }
+
+        # Require exactly one NuGet core properties file.
+        $corePropertiesEntries = @(
+            $entries |
+                Where-Object {
+                    $_ -cmatch $corePropertiesPattern
+                }
+        )
+
+        if ($corePropertiesEntries.Count -ne 1) {
+            throw 'Expected exactly one NuGet core properties file.'
+        }
+
+        # Reject everything that is not explicitly allowed.
+        $unexpectedEntries = @(
+            foreach ($entry in $entries) {
+                if (
+                    $requiredEntries -cnotcontains $entry -and
+                    $entry -cnotmatch $corePropertiesPattern
+                ) {
+                    $entry
+                }
+            }
+        )
+
+        if ($unexpectedEntries.Count -gt 0) {
+            throw @"
+Unexpected package entries detected:
+
+$($unexpectedEntries -join [Environment]::NewLine)
+"@
         }
 
         Write-Host "Validated package entries: $($entries.Count)"
