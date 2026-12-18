@@ -37,6 +37,11 @@
     <None Update="appsettings*.json"
           CopyToOutputDirectory="PreserveNewest"
           CopyToPublishDirectory="PreserveNewest" />
+
+    <!-- Exclude machine-specific configuration files. -->
+    <None Update="appsettings.Local.json;appsettings.*.Local.json"
+          CopyToOutputDirectory="Never"
+          CopyToPublishDirectory="Never" />
   </ItemGroup>
 
 </Project>
