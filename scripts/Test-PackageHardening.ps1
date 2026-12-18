@@ -115,7 +115,7 @@ finally {
             )
 
             if ($remainingEntries.Count -eq 0) {
-                Remove-Item -LiteralPath $directory
+                Remove-Item -LiteralPath $directory -Force
             }
         }
     }
