@@ -46,3 +46,7 @@ jobs:
       - name: Validate template and package hardening
         shell: pwsh
         run: ./scripts/Test-PackageHardening.ps1
+
+      - name: Validate package identity security controls
+        shell: pwsh
+        run: ./scripts/Test-PackageIdentity.ps1
