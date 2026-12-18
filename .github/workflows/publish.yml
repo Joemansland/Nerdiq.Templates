@@ -7,6 +7,9 @@ on:
 permissions:
   contents: read
 
+env:
+  PACKAGE_ID: Nerdiq.Templates
+
 concurrency:
   group: nuget-publish-${{ github.ref }}
   cancel-in-progress: false
@@ -90,10 +93,14 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Verify package artifact
+      - name: Verify package identity and version
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+
+          $expectedId = $env:PACKAGE_ID
+          $expectedVersion = $env:GITHUB_REF_NAME.Substring(1)
 
           $packages = @(
               Get-ChildItem `
@@ -106,7 +113,91 @@ jobs:
               throw "Expected exactly one validated NuGet package."
           }
 
-          "PACKAGE_PATH=$($packages[0].FullName)" >> $env:GITHUB_ENV
+          $package = $packages[0]
+
+          Write-Host "Validating package: $($package.Name)"
+
+          $archive = [System.IO.Compression.ZipFile]::OpenRead(
+              $package.FullName
+          )
+
+          try {
+              $nuspecEntries = @(
+                  $archive.Entries |
+                      Where-Object {
+                          $_.FullName -eq $_.Name -and
+                          $_.Name -like '*.nuspec'
+                      }
+              )
+
+              if ($nuspecEntries.Count -ne 1) {
+                  throw "Expected exactly one root-level nuspec file."
+              }
+
+              $stream = $nuspecEntries[0].Open()
+
+              try {
+                  $settings = [System.Xml.XmlReaderSettings]::new()
+                  $settings.DtdProcessing = [System.Xml.DtdProcessing]::Prohibit
+                  $settings.XmlResolver = $null
+
+                  $reader = [System.Xml.XmlReader]::Create(
+                      $stream,
+                      $settings
+                  )
+
+                  try {
+                      $document = [System.Xml.XmlDocument]::new()
+                      $document.XmlResolver = $null
+                      $document.Load($reader)
+                  }
+                  finally {
+                      $reader.Dispose()
+                  }
+              }
+              finally {
+                  $stream.Dispose()
+              }
+
+              $metadata = $document.SelectSingleNode(
+                  "/*[local-name()='package']/*[local-name()='metadata']"
+              )
+
+              if ($null -eq $metadata) {
+                  throw "Missing nuspec metadata."
+              }
+
+              $idNodes = $metadata.SelectNodes(
+                  "*[local-name()='id']"
+              )
+
+              $versionNodes = $metadata.SelectNodes(
+                  "*[local-name()='version']"
+              )
+
+              if ($idNodes.Count -ne 1 -or $versionNodes.Count -ne 1) {
+                  throw "Invalid package identity metadata."
+              }
+
+              $actualId = $idNodes[0].InnerText
+              $actualVersion = $versionNodes[0].InnerText
+
+              if ($actualId -cne $expectedId) {
+                  throw "Package ID mismatch. Expected '$expectedId', actual '$actualId'."
+              }
+
+              if ($actualVersion -cne $expectedVersion) {
+                  throw "Package version mismatch. Expected '$expectedVersion', actual '$actualVersion'."
+              }
+
+              Write-Host "Package identity validated: $actualId"
+              Write-Host "Package version validated: $actualVersion"
+          }
+          finally {
+              $archive.Dispose()
+          }
+
+          "PACKAGE_PATH=$($package.FullName)" >> $env:GITHUB_ENV
 
       - name: NuGet login
         id: login
