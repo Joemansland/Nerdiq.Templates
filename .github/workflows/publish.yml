@@ -4,6 +4,14 @@ on:
   release:
     types: [published]
 
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Package version to validate (e.g. 0.1.0)'
+        required: true
+        default: '0.1.0'
+        type: string
+
 permissions:
   contents: read
 
@@ -20,36 +28,62 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
+    outputs:
+      package-version: ${{ steps.version.outputs.version }}
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+
     steps:
-      - name: Checkout release commit
+      - name: Checkout workflow commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Validate release tag and commit
+      - name: Validate package version and commit
+        id: version
         shell: pwsh
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
 
-          $tag = $env:GITHUB_REF_NAME
+          switch ($env:GITHUB_EVENT_NAME) {
+              'release' {
+                  if ($env:GITHUB_REF_TYPE -ne 'tag') {
+                      throw "Expected a release tag."
+                  }
 
-          if ($env:GITHUB_REF_TYPE -ne 'tag') {
-              throw "Expected a release tag."
+                  $tag = $env:GITHUB_REF_NAME
+              }
+
+              'workflow_dispatch' {
+                  if ($env:GITHUB_REF -cne 'refs/heads/main') {
+                      throw "Dry runs must be executed from main."
+                  }
+
+                  $tag = "v$env:REQUESTED_VERSION"
+              }
+
+              default {
+                  throw "Unsupported workflow event."
+              }
           }
 
           if ($tag -cnotmatch '^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-(0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?$') {
-              throw "Invalid release tag: $tag"
+              throw "Invalid package version: $tag"
           }
 
           git merge-base --is-ancestor HEAD origin/main
 
-          Write-Host "Release tag validated: $tag"
-
           $version = $tag.Substring(1)
+
+          Write-Host "Package version validated: $version"
+          Write-Host "Workflow event: $env:GITHUB_EVENT_NAME"
+
           "PACKAGE_VERSION=$version" >> $env:GITHUB_ENV
+          "version=$version" >> $env:GITHUB_OUTPUT
 
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -63,6 +97,7 @@ jobs:
               -PackageVersion $env:PACKAGE_VERSION
 
       - name: Upload validated package
+        id: upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: validated-nuget-package
@@ -70,28 +105,24 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  publish:
-    name: Publish validated NuGet package
+  verify:
+    name: Verify validated NuGet package
     needs: validate
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment: nuget
 
     permissions:
       contents: read
-      id-token: write
+
+    env:
+      PACKAGE_VERSION: ${{ needs.validate.outputs.package-version }}
 
     steps:
       - name: Download validated package
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: validated-nuget-package
+          artifact-ids: ${{ needs.validate.outputs.artifact-id }}
           path: artifacts/validated
-
-      - name: Setup .NET SDK
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          dotnet-version: '10.0.x'
 
       - name: Verify package identity and version
         shell: pwsh
@@ -100,7 +131,7 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
 
           $expectedId = $env:PACKAGE_ID
-          $expectedVersion = $env:GITHUB_REF_NAME.Substring(1)
+          $expectedVersion = $env:PACKAGE_VERSION
 
           $packages = @(
               Get-ChildItem `
@@ -199,13 +230,69 @@ jobs:
 
           "PACKAGE_PATH=$($package.FullName)" >> $env:GITHUB_ENV
 
+      - name: Complete package verification
+        shell: pwsh
+        run: |
+          Write-Host "Package verification completed successfully."
+
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+              Write-Host "Dry run completed. No package will be published."
+          }
+
+  publish:
+    name: Publish verified NuGet package
+    needs: [validate, verify]
+    if: github.event_name == 'release' && github.event.action == 'published'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: nuget
+
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Download verified package
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.validate.outputs.artifact-id }}
+          path: artifacts/validated
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Resolve verified package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+
+          $packages = @(
+              Get-ChildItem `
+                  -LiteralPath 'artifacts/validated' `
+                  -Filter '*.nupkg' `
+                  -File
+          )
+
+          if ($packages.Count -ne 1) {
+              throw "Expected exactly one verified NuGet package."
+          }
+
+          $package = $packages[0]
+
+          Write-Host "Publishing verified package: $($package.Name)"
+
+          "PACKAGE_PATH=$($package.FullName)" >> $env:GITHUB_ENV
+
       - name: NuGet login
         id: login
         uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
         with:
           user: ${{ vars.NUGET_USER }}
 
-      - name: Publish validated package
+      - name: Publish verified package
         shell: pwsh
         env:
           NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}

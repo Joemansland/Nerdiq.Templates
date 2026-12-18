@@ -117,7 +117,7 @@ $cases = @(
     }
     @{
         Name = 'Valid prerelease version'
-        Tag = 'v0.1.0-rc.1'
+        Version = '0.1.0-rc.1'
         Entries = @{
             'Nerdiq.Templates.nuspec' = (
                 New-Nuspec -Version '0.1.0-rc.1'
@@ -258,7 +258,7 @@ $cases = @(
 # Preserve the caller's environment.
 $environmentVariables = @(
     'PACKAGE_ID'
-    'GITHUB_REF_NAME'
+    'PACKAGE_VERSION'
     'GITHUB_ENV'
 )
 
@@ -288,7 +288,7 @@ try {
         New-Item -ItemType Directory -Path $destination -Force |
             Out-Null
 
-        $env:GITHUB_REF_NAME = $case.Tag ?? "v$version"
+        $env:PACKAGE_VERSION = $case.Version ?? $version
         $env:GITHUB_ENV = Join-Path $caseDirectory 'github.env'
 
         New-Item -ItemType File -Path $env:GITHUB_ENV |
@@ -300,7 +300,9 @@ try {
             $path = Join-Path $destination "package-$i.nupkg"
 
             if ($case.InvalidArchive) {
-                Set-Content -LiteralPath $path -Value 'Not a ZIP archive'
+                Set-Content `
+                    -LiteralPath $path `
+                    -Value 'Not a ZIP archive'
             }
             else {
                 New-TestPackage `
