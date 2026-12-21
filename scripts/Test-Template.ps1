@@ -293,6 +293,38 @@ function Test-ApplicationConfiguration {
     }
 }
 
+function Test-LocalConfigurationExclusion {
+    param(
+        [Parameter(Mandatory)]
+        [string]$Directory,
+
+        [Parameter(Mandatory)]
+        [string]$OutputName
+    )
+
+    if (!(Test-Path -LiteralPath $Directory -PathType Container)) {
+        throw "Missing $OutputName directory: $Directory"
+    }
+
+    $localFiles = @(
+        Get-ChildItem -LiteralPath $Directory -Recurse -File -Force |
+            Where-Object {
+                $_.Name -ieq 'appsettings.Local.json' -or
+                $_.Name -ilike 'appsettings.*.Local.json'
+            }
+    )
+
+    if ($localFiles.Count -gt 0) {
+        throw @"
+Local configuration files detected in ${OutputName}:
+
+$($localFiles.FullName -join [Environment]::NewLine)
+"@
+    }
+
+    Write-Success "Local configuration excluded from $OutputName."
+}
+
 function Test-PublishedApplication {
     param(
         [Parameter(Mandatory)]
@@ -307,45 +339,98 @@ function Test-PublishedApplication {
 
     Write-Section "Validate published application: $ProjectName"
 
+    $projectDirectory = Split-Path $ProjectFile -Parent
+    $buildDirectory = Join-Path $projectDirectory 'bin/Release/net10.0'
     $publishDirectory = Join-Path $WorkingDirectory 'publish'
 
-    # Publish outside the project directory to validate
-    # the standalone deployment artifact.
-    dotnet publish $ProjectFile `
-        -c Release `
-        -o $publishDirectory `
-        --no-restore `
-        -warnaserror
+    # Simulate local configuration files created after template generation.
+    $testFiles = @(
+        'appsettings.Local.json'
+        'appsettings.Development.Local.json'
+        'appsettings.Production.Local.json'
+    ) | ForEach-Object {
+        Join-Path $projectDirectory $_
+    }
 
-    $expectedFiles = @(
-        "$ProjectName.dll"
-        "$ProjectName.deps.json"
-        "$ProjectName.runtimeconfig.json"
-        'appsettings.json'
-        'appsettings.Development.json'
-    )
-
-    foreach ($file in $expectedFiles) {
-        $path = Join-Path $publishDirectory $file
-
-        if (!(Test-Path -LiteralPath $path -PathType Leaf)) {
-            throw "Missing published file: $file"
+    # Never overwrite existing configuration files.
+    foreach ($file in $testFiles) {
+        if (Test-Path -LiteralPath $file) {
+            throw "Test file already exists: $file"
         }
     }
 
-    Write-Success 'Published files validated.'
+    $createdFiles = @()
 
-    $dll = Join-Path $publishDirectory "$ProjectName.dll"
+    try {
+        Write-Host 'Creating local configuration test files...'
 
-    # Verify that the published application resolves its
-    # configuration independently of the working directory.
-    Test-ApplicationRuntime `
-        -AssemblyPath $dll `
-        -WorkingDirectory $WorkingDirectory `
-        -TestName 'Published application runtime' `
-        -ExpectedLog "Running $ProjectName"
+        foreach ($file in $testFiles) {
+            New-Item -ItemType File -Path $file -Value '{"HardeningTest":"TEST_ONLY"}' |
+                Out-Null
 
-    Write-Success 'Publish validation passed.'
+            $createdFiles += $file
+        }
+
+        # Rebuild with the local files present to verify that they
+        # are not copied to the build output.
+        dotnet build $ProjectFile `
+            -c Release `
+            --no-restore `
+            --no-incremental `
+            -warnaserror
+
+        Test-LocalConfigurationExclusion `
+            -Directory $buildDirectory `
+            -OutputName 'build output'
+
+        # Publish outside the project directory to validate
+        # the standalone deployment artifact.
+        dotnet publish $ProjectFile `
+            -c Release `
+            -o $publishDirectory `
+            --no-restore `
+            -warnaserror
+
+        $expectedFiles = @(
+            "$ProjectName.dll"
+            "$ProjectName.deps.json"
+            "$ProjectName.runtimeconfig.json"
+            'appsettings.json'
+            'appsettings.Development.json'
+        )
+
+        foreach ($file in $expectedFiles) {
+            $path = Join-Path $publishDirectory $file
+
+            if (!(Test-Path -LiteralPath $path -PathType Leaf)) {
+                throw "Missing published file: $file"
+            }
+        }
+
+        Write-Success 'Published files validated.'
+
+        Test-LocalConfigurationExclusion `
+            -Directory $publishDirectory `
+            -OutputName 'publish output'
+
+        $dll = Join-Path $publishDirectory "$ProjectName.dll"
+
+        # Verify that the published application resolves its
+        # configuration independently of the working directory.
+        Test-ApplicationRuntime `
+            -AssemblyPath $dll `
+            -WorkingDirectory $WorkingDirectory `
+            -TestName 'Published application runtime' `
+            -ExpectedLog "Running $ProjectName"
+
+        Write-Success 'Publish validation passed.'
+    }
+    finally {
+        # Remove only files created by this test run.
+        foreach ($file in $createdFiles) {
+            Remove-Item -LiteralPath $file -Force
+        }
+    }
 }
 
 function Test-GeneratedApplication {
