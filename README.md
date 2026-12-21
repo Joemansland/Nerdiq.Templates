@@ -325,4 +325,4 @@ Licensed under the [MIT License](https://github.com/Joemansland/Nerdiq.Templates
 
 ## Author
 
-**nerdiq - Joachim Buehler** · [GitHub](https://github.com/Joemansland)
+**nerdiq - Joachim Bühler** · [GitHub](https://github.com/Joemansland)
