@@ -191,13 +191,15 @@ jobs:
                   $stream.Dispose()
               }
 
-              $metadata = $document.SelectSingleNode(
+              $metadataNodes = $document.SelectNodes(
                   "/*[local-name()='package']/*[local-name()='metadata']"
               )
 
-              if ($null -eq $metadata) {
-                  throw "Missing nuspec metadata."
+              if ($metadataNodes.Count -ne 1) {
+                  throw "Expected exactly one nuspec metadata element."
               }
+
+              $metadata = $metadataNodes[0]
 
               $idNodes = $metadata.SelectNodes(
                   "*[local-name()='id']"

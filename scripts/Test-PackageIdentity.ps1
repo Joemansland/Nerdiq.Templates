@@ -203,7 +203,25 @@ $cases = @(
         Entries = @{
             'Nerdiq.Templates.nuspec' = '<package />'
         }
-        Error = 'Missing nuspec metadata'
+        Error = 'Expected exactly one nuspec metadata element'
+    }
+    @{
+        Name = 'Duplicate package metadata elements'
+        Entries = @{
+            'Nerdiq.Templates.nuspec' = @'
+<package>
+    <metadata>
+    <id>Nerdiq.Templates</id>
+    <version>0.1.0</version>
+    </metadata>
+    <metadata>
+    <id>Unexpected.Package</id>
+    <version>9.9.9</version>
+    </metadata>
+</package>
+'@
+        }
+        Error = 'Expected exactly one nuspec metadata element'
     }
     @{
         Name = 'Duplicate package ID elements'
