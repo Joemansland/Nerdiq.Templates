@@ -1,6 +1,6 @@
 {
   "$schema": "https://json.schemastore.org/template.json",
-  "author": "Joachim Buehler",
+  "author": "Joachim Bühler",
   "classifications": [ "Console", "CLI", "Automation" ],
   "identity": "Nerdiq.Templates.Console",
   "name": "Nerdiq Console Application",

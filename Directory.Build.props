@@ -9,8 +9,8 @@
 
   <!-- Shared project metadata -->
   <PropertyGroup>
-    <Authors>nerdiq - Joachim Buehler</Authors>
-    <Copyright>Copyright (c) 2026 nerdiq - Joachim Buehler</Copyright>
+    <Authors>nerdiq - Joachim Bühler</Authors>
+    <Copyright>Copyright (c) 2026 nerdiq - Joachim Bühler</Copyright>
     <RepositoryType>git</RepositoryType>
     <RepositoryUrl>https://github.com/Joemansland/Nerdiq.Templates</RepositoryUrl>
   </PropertyGroup>

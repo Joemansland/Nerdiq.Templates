@@ -24,45 +24,59 @@
     <NoWarn>$(NoWarn);NU5128</NoWarn>
   </PropertyGroup>
 
-  <!-- Prevent local, generated, and potentially sensitive files
-     from being included in the distributable package. -->
-  <PropertyGroup>
-    <TemplatePackageExcludes>
-      templates/**/bin/**;
-      templates/**/Bin/**;
-      templates/**/obj/**;
-      templates/**/Obj/**;
-      templates/**/artifacts/**;
-      templates/**/.vs/**;
-      templates/**/.idea/**;
-      templates/**/.git/**;
-      templates/**/*.user;
-      templates/**/*.suo;
-      templates/**/appsettings.Local.json;
-      templates/**/appsettings.*.Local.json;
-      templates/**/.env;
-      templates/**/.env.*;
-      templates/**/*.pfx;
-      templates/**/*.p12;
-      templates/**/*.key;
-      templates/**/*.pem;
-      templates/**/.DS_Store;
-      templates/**/Thumbs.db;
-      templates/**/*.nupkg;
-      templates/**/*.snupkg
-    </TemplatePackageExcludes>
-  </PropertyGroup>
+  <!--
+    Explicit package content allowlist.
 
-  <!-- Include distributable template sources -->
+    Only intentionally distributable files may be included.
+    Local, generated, sensitive, and unexpected files are
+    excluded by default.
+  -->
   <ItemGroup>
-    <Content Include="templates/**/*"
-             Exclude="$(TemplatePackageExcludes)"
-             Pack="true"
-             PackagePath="content/" />
 
+    <!-- Package documentation -->
     <None Include="README.md"
           Pack="true"
           PackagePath="/" />
+
+    <!-- Console template root -->
+    <Content Include="templates/console/NerdiqConsole.csproj;
+                      templates/console/Program.cs;
+                      templates/console/appsettings.json;
+                      templates/console/appsettings.Development.json;
+                      templates/console/.editorconfig;
+                      templates/console/.gitattributes;
+                      templates/console/.gitignore;
+                      templates/console/README.md"
+             Pack="true"
+             PackagePath="content/console/" />
+
+    <!-- Template engine configuration -->
+    <Content Include="templates/console/.template.config/template.json"
+             Pack="true"
+             PackagePath="content/console/.template.config/" />
+
+    <!-- Application -->
+    <Content Include="templates/console/Application/ExitCodes.cs;
+                      templates/console/Application/IRunner.cs;
+                      templates/console/Application/Runner.cs"
+             Pack="true"
+             PackagePath="content/console/Application/" />
+
+    <!-- Configuration -->
+    <Content Include="templates/console/Configuration/ApplicationOptions.cs"
+             Pack="true"
+             PackagePath="content/console/Configuration/" />
+
+    <!-- Dependency injection -->
+    <Content Include="templates/console/DependencyInjection/ServiceCollectionExtensions.cs"
+             Pack="true"
+             PackagePath="content/console/DependencyInjection/" />
+
+    <!-- Development tooling -->
+    <Content Include="templates/console/Properties/launchSettings.json"
+             Pack="true"
+             PackagePath="content/console/Properties/" />
+
   </ItemGroup>
 
 </Project>

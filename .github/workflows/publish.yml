@@ -4,56 +4,136 @@ on:
   release:
     types: [published]
 
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Package version to validate (e.g. 0.1.0)'
+        required: true
+        default: '0.1.0'
+        type: string
+
 permissions:
   contents: read
 
+env:
+  PACKAGE_ID: Nerdiq.Templates
+
+concurrency:
+  group: nuget-publish-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  publish:
-    name: Validate and publish NuGet package
+  validate:
+    name: Validate NuGet package
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment: release
 
-    permissions:
-      contents: read
-      id-token: write
+    outputs:
+      package-version: ${{ steps.version.outputs.version }}
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
 
     steps:
-      - name: Checkout release tag
-        uses: actions/checkout@v7
+      - name: Checkout workflow commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
 
-      - name: Setup .NET SDK
-        uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: '10.0.x'
-
-      - name: Pack and validate
+      - name: Validate package version and commit
+        id: version
         shell: pwsh
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
         run: |
-          $tag = $env:GITHUB_REF_NAME
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
 
-          if ($tag -cnotmatch '^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$') {
-              throw "Invalid release tag: $tag"
+          switch ($env:GITHUB_EVENT_NAME) {
+              'release' {
+                  if ($env:GITHUB_REF_TYPE -ne 'tag') {
+                      throw "Expected a release tag."
+                  }
+
+                  $tag = $env:GITHUB_REF_NAME
+              }
+
+              'workflow_dispatch' {
+                  if ($env:GITHUB_REF -cne 'refs/heads/main') {
+                      throw "Dry runs must be executed from main."
+                  }
+
+                  $tag = "v$env:REQUESTED_VERSION"
+              }
+
+              default {
+                  throw "Unsupported workflow event."
+              }
           }
+
+          if ($tag -cnotmatch '\Av(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?\z') {
+            throw "Invalid package version: $tag"
+          }
+
+          git merge-base --is-ancestor HEAD origin/main
 
           $version = $tag.Substring(1)
 
-          ./scripts/Test-PackageHardening.ps1 -PackageVersion $version
+          Write-Host "Package version validated: $version"
+          Write-Host "Workflow event: $env:GITHUB_EVENT_NAME"
 
-      - name: NuGet login
-        id: login
-        uses: NuGet/login@v1
+          "PACKAGE_VERSION=$version" >> $env:GITHUB_ENV
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          user: ${{ secrets.NUGET_USER }}
+          dotnet-version: '10.0.x'
 
-      - name: Publish validated package
+      - name: Pack and validate template package
         shell: pwsh
-        env:
-          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
         run: |
+          ./scripts/Test-PackageHardening.ps1 `
+              -PackageVersion $env:PACKAGE_VERSION
+
+      - name: Upload validated package
+        id: upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: validated-nuget-package-${{ github.run_attempt }}
+          path: artifacts/validated/*.nupkg
+          if-no-files-found: error
+          retention-days: 7
+
+  verify:
+    name: Verify validated NuGet package
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    permissions:
+      contents: read
+
+    env:
+      PACKAGE_VERSION: ${{ needs.validate.outputs.package-version }}
+
+    steps:
+      - name: Download validated package
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.validate.outputs.artifact-id }}
+          path: artifacts/validated
+          merge-multiple: true
+
+      - name: Verify package identity and version
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+
+          $expectedId = $env:PACKAGE_ID
+          $expectedVersion = $env:PACKAGE_VERSION
+
           $packages = @(
               Get-ChildItem `
                   -LiteralPath 'artifacts/validated' `
@@ -65,6 +145,165 @@ jobs:
               throw "Expected exactly one validated NuGet package."
           }
 
-          dotnet nuget push $packages[0].FullName `
+          $package = $packages[0]
+
+          Write-Host "Validating package: $($package.Name)"
+
+          $archive = [System.IO.Compression.ZipFile]::OpenRead(
+              $package.FullName
+          )
+
+          try {
+              $nuspecEntries = @(
+                  $archive.Entries |
+                      Where-Object {
+                          $_.FullName -eq $_.Name -and
+                          $_.Name -like '*.nuspec'
+                      }
+              )
+
+              if ($nuspecEntries.Count -ne 1) {
+                  throw "Expected exactly one root-level nuspec file."
+              }
+
+              $stream = $nuspecEntries[0].Open()
+
+              try {
+                  $settings = [System.Xml.XmlReaderSettings]::new()
+                  $settings.DtdProcessing = [System.Xml.DtdProcessing]::Prohibit
+                  $settings.XmlResolver = $null
+
+                  $reader = [System.Xml.XmlReader]::Create(
+                      $stream,
+                      $settings
+                  )
+
+                  try {
+                      $document = [System.Xml.XmlDocument]::new()
+                      $document.XmlResolver = $null
+                      $document.Load($reader)
+                  }
+                  finally {
+                      $reader.Dispose()
+                  }
+              }
+              finally {
+                  $stream.Dispose()
+              }
+
+              $metadataNodes = $document.SelectNodes(
+                  "/*[local-name()='package']/*[local-name()='metadata']"
+              )
+
+              if ($metadataNodes.Count -ne 1) {
+                  throw "Expected exactly one nuspec metadata element."
+              }
+
+              $metadata = $metadataNodes[0]
+
+              $idNodes = $metadata.SelectNodes(
+                  "*[local-name()='id']"
+              )
+
+              $versionNodes = $metadata.SelectNodes(
+                  "*[local-name()='version']"
+              )
+
+              if ($idNodes.Count -ne 1 -or $versionNodes.Count -ne 1) {
+                  throw "Invalid package identity metadata."
+              }
+
+              $actualId = $idNodes[0].InnerText
+              $actualVersion = $versionNodes[0].InnerText
+
+              if ($actualId -cne $expectedId) {
+                  throw "Package ID mismatch. Expected '$expectedId', actual '$actualId'."
+              }
+
+              if ($actualVersion -cne $expectedVersion) {
+                  throw "Package version mismatch. Expected '$expectedVersion', actual '$actualVersion'."
+              }
+
+              Write-Host "Package identity validated: $actualId"
+              Write-Host "Package version validated: $actualVersion"
+          }
+          finally {
+              $archive.Dispose()
+          }
+
+          "PACKAGE_PATH=$($package.FullName)" >> $env:GITHUB_ENV
+
+      - name: Complete package verification
+        shell: pwsh
+        run: |
+          Write-Host "Package verification completed successfully."
+
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+              Write-Host "Dry run completed. No package will be published."
+          }
+
+  publish:
+    name: Publish verified NuGet package
+    needs: [validate, verify]
+    if: github.event_name == 'release' && github.event.action == 'published'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: nuget
+
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Download verified package
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.validate.outputs.artifact-id }}
+          path: artifacts/validated
+          merge-multiple: true
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Resolve verified package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+
+          $packages = @(
+              Get-ChildItem `
+                  -LiteralPath 'artifacts/validated' `
+                  -Filter '*.nupkg' `
+                  -File
+          )
+
+          if ($packages.Count -ne 1) {
+              throw "Expected exactly one verified NuGet package."
+          }
+
+          $package = $packages[0]
+
+          Write-Host "Publishing verified package: $($package.Name)"
+
+          "PACKAGE_PATH=$($package.FullName)" >> $env:GITHUB_ENV
+
+      - name: NuGet login
+        id: login
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          user: ${{ vars.NUGET_USER }}
+
+      - name: Publish verified package
+        shell: pwsh
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+
+          dotnet nuget push $env:PACKAGE_PATH `
               --api-key $env:NUGET_API_KEY `
               --source https://api.nuget.org/v3/index.json
