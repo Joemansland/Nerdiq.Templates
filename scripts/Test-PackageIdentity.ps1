@@ -1,7 +1,7 @@
 #Requires -Version 7.4
 
-# Verifies the package identity validation implemented
-# in the NuGet publishing workflow.
+# Verifies release version syntax and package identity validation
+# implemented in the NuGet publishing workflow.
 #
 # Usage:
 # pwsh -NoProfile -File ./scripts/Test-PackageIdentity.ps1
@@ -44,6 +44,72 @@ function Get-ValidationScript {
     $code = $code -replace '(?m)^ {10}', ''
 
     return [scriptblock]::Create($code)
+}
+
+function Test-ReleaseVersionFormat {
+    param(
+        [Parameter(Mandatory)]
+        [string]$WorkflowPath
+    )
+
+    $content = Get-Content -LiteralPath $WorkflowPath -Raw
+
+    # Read the actual case-sensitive release tag pattern.
+    # Fail if the production guard can no longer be identified.
+    $extractionPattern = '(?m)^ {10}if \(\$tag -cnotmatch ''(?<versionPattern>[^''\r\n]+)''\) \{\r?$'
+    $patternMatches = [regex]::Matches($content, $extractionPattern)
+
+    if ($patternMatches.Count -ne 1) {
+        throw 'Expected exactly one release version validation pattern.'
+    }
+
+    $releasePattern = $patternMatches[0].Groups['versionPattern'].Value
+
+    $validTags = @(
+        'v0.1.0'
+        'v1.0.0'
+        'v1.2.3-preview'
+        'v1.2.3-rc.1'
+        'v1.2.3-beta.10'
+        'v1.2.3-01a'
+        'v0.0.0-0'
+        'v1.2.3-alpha.1.beta'
+    )
+
+    $invalidTags = @(
+        'v01.2.3'
+        'v1.2.3-rc.01'
+        'v1.2'
+        'V1.2.3'
+        "v1$([char]0x0662).2.3"
+        "v1.2.3`n"
+        "v1.2.3`r`n"
+        'v1.2.3+build.123'
+        'v1.2.3-'
+        'v1.2.3-.'
+        ' v1.2.3'
+        'v1.2.3 '
+        'v1.2.3-alpha..1'
+        '1.2.3'
+        'v1.2.3-alpha_1'
+        ''
+    )
+
+    foreach ($tag in $validTags) {
+        if ($tag -cnotmatch $releasePattern) {
+            throw "Valid release tag was rejected: $tag"
+        }
+    }
+
+    foreach ($tag in $invalidTags) {
+        if ($tag -cmatch $releasePattern) {
+            $displayTag = ConvertTo-Json -InputObject $tag -Compress
+            throw "Invalid release tag was accepted: $displayTag"
+        }
+    }
+
+    $count = $validTags.Count + $invalidTags.Count
+    Write-Host "[PASS] Release version format tests passed: $count/$count" -ForegroundColor Green
 }
 
 function New-Nuspec {
@@ -104,6 +170,8 @@ function New-TestPackage {
 }
 
 $validation = Get-ValidationScript -WorkflowPath $workflow
+
+Test-ReleaseVersionFormat -WorkflowPath $workflow
 
 $validNuspec = New-Nuspec
 

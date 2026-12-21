@@ -401,6 +401,10 @@ validation scenarios, including:
 Rejected packages must not produce a validated
 publishing path.
 
+The suite also tests the release tag format using the actual pattern
+from the publishing workflow. These syntax tests do not replace the
+manual dry run or verification of release event and branch ancestry.
+
 The tests use isolated temporary artifacts and
 do not require NuGet authentication.
 

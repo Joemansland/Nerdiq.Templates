@@ -1,7 +1,7 @@
 # Nerdiq.Templates
 
 [![.NET](https://img.shields.io/badge/.NET-10-512BD4)](https://dotnet.microsoft.com/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/Joemansland/Nerdiq.Templates/blob/main/LICENSE)
 
 **Architecture as a Template.**
 
@@ -50,13 +50,13 @@ Generated applications do not depend on PowerShell.
 
 ### Installation
 
-After the first NuGet release, install the template package:
+Install the template package from NuGet.org:
 
 ```sh
 dotnet new install Nerdiq.Templates
 ```
 
-For an unreleased version, follow the local development instructions below.
+For a version that has not yet been published, follow the local development instructions below.
 
 
 ### Usage
@@ -159,7 +159,7 @@ Generated projects include consistent formatting conventions, Git line-ending ru
 
 Nerdiq provides the foundation. Developers own the architecture.
 
-See the [design philosophy](docs/design-philosophy.md) for the architectural principles and engineering decisions behind Nerdiq.Templates.
+See the [design philosophy](https://github.com/Joemansland/Nerdiq.Templates/blob/main/docs/design-philosophy.md) for the architectural principles and engineering decisions behind Nerdiq.Templates.
 
 
 ## Local development
@@ -266,6 +266,10 @@ test packages. It checks package identity and version, archive structure,
 and embedded NuSpec metadata, including malformed XML, ambiguous
 metadata, and prohibited DTD processing.
 
+The suite also tests the release tag pattern directly from the workflow,
+covering valid and invalid formats, Unicode digits, leading zeros,
+and trailing whitespace.
+
 The tests verify that rejected packages do not produce a validated
 publishing path. No NuGet authentication is required to run them.
 
@@ -288,7 +292,7 @@ rebuilding it. Only that job receives OIDC token permissions.
 The workflow also supports a manual dry run from `main` to validate a
 package without authenticating to NuGet or publishing it.
 
-See the [release guide](docs/releasing.md) for versioning, required
+See the [release guide](https://github.com/Joemansland/Nerdiq.Templates/blob/main/docs/releasing.md) for versioning, required
 repository configuration, validation, publishing, and post-release
 verification.
 
@@ -308,7 +312,7 @@ When intentionally adding or removing template files, update the packaging allow
 ## Security
 
 To report a security vulnerability, please follow the
-[Security Policy](SECURITY.md).
+[Security Policy](https://github.com/Joemansland/Nerdiq.Templates/blob/main/SECURITY.md).
 
 Do not disclose vulnerability details through public issues
 or pull requests before coordinated disclosure.
@@ -316,7 +320,7 @@ or pull requests before coordinated disclosure.
 
 ## License
 
-Licensed under the [MIT License](LICENSE).
+Licensed under the [MIT License](https://github.com/Joemansland/Nerdiq.Templates/blob/main/LICENSE).
 
 
 ## Author

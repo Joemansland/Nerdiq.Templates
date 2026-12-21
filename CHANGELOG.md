@@ -37,6 +37,7 @@ Planned initial release: `0.1.0`.
 - Package hardening tests using synthetic local, generated, and potentially sensitive files.
 - Package identity and version validation based on the embedded NuSpec metadata.
 - Automated package identity regression tests covering valid and invalid packages, malformed archives, malformed XML, missing or ambiguous metadata, and prohibited DTD processing.
+- Automated release tag format regression tests using the publishing workflow pattern.
 - Exclusion of local configuration files from generated application build and publish outputs, with automated regression tests.
 - Configuration source, precedence, and environment isolation tests.
 - Startup validation and success and failure exit code tests.
