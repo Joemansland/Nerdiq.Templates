@@ -5,7 +5,9 @@ All notable changes to Nerdiq.Templates will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/).
 
-## [0.1.0] - 2026-12-16
+## [Unreleased]
+
+Planned initial release: `0.1.0`.
 
 ### Added
 
@@ -31,18 +33,27 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - Support for common project naming conventions.
 - Unique User Secrets identifiers for generated applications.
 - Automated template installation, generation, build, and runtime validation.
-- Package content validation and exclusion rules for generated, local, and potentially sensitive files.
-- Automated negative tests for package exclusion rules.
+- Explicit packaging allowlist and independent validation of required and unexpected archive entries.
+- Package hardening tests using synthetic local, generated, and potentially sensitive files.
+- Package identity and version validation based on the embedded NuSpec metadata.
+- Automated package identity regression tests covering valid and invalid packages, malformed archives, malformed XML, missing or ambiguous metadata, and prohibited DTD processing.
+- Exclusion of local configuration files from generated application build and publish outputs, with automated regression tests.
 - Configuration source, precedence, and environment isolation tests.
 - Startup validation and success and failure exit code tests.
 - Framework-dependent publish and runtime smoke tests.
 - Isolated runtime test processes with execution timeouts.
 - Validation summaries and optional workspace retention for troubleshooting.
-- Windows command wrappers for local validation scripts.
+- Windows command wrappers with a shared PowerShell launcher, argument forwarding, and exit code propagation.
 
 #### CI/CD and documentation
 
 - Cross-platform GitHub Actions validation workflow for Windows, Linux, and macOS.
 - Automated NuGet publishing workflow using Trusted Publishing and OpenID Connect.
+- Separate package validation, verification, and privileged publishing jobs, with OIDC permissions restricted to publishing.
+- Release version validation for stable and prerelease versions, including strict ASCII matching and absolute string boundaries.
+- Verification that release commits belong to the history of the main branch.
+- Manual release workflow dry runs without NuGet authentication or publication.
+- Publishing of the verified package artifact by artifact ID without rebuilding, with distinct artifact names for workflow reruns.
+- Full-length commit SHA pinning for GitHub Actions and disabled checkout credential persistence.
 - Repository and generated application documentation.
 - Design philosophy and release guidelines.

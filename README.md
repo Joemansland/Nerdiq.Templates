@@ -7,7 +7,6 @@
 
 Opinionated, production-oriented .NET application templates with async-first execution, dependency injection, structured logging, convention-based configuration, and graceful shutdown.
 
-
 ## Overview
 
 Nerdiq.Templates bridges the gap between minimal .NET project templates and full application frameworks. It provides a practical engineering foundation while leaving developers in control of their source code, dependencies, and architecture.
@@ -20,7 +19,7 @@ Nerdiq.Templates bridges the gap between minimal .NET project templates and full
 
 #### nerdiq-console
 
-Unlike `dotnet new console`, the NerdiqConsole Application template includes a configured Generic Host, dependency injection, structured logging, and an explicit application lifecycle. No Nerdiq runtime library is required.
+Unlike `dotnet new console`, the Nerdiq Console Application template includes a configured Generic Host, dependency injection, structured logging, and an explicit application lifecycle. No Nerdiq runtime library is required.
 
 ##### Features
 
@@ -37,15 +36,16 @@ Unlike `dotnet new console`, the NerdiqConsole Application template includes a c
 
 ## Getting started
 
-### Development Prerequisites
+### Prerequisites
 
-To build, validate, and contribute to this repository:
+To install the template and develop generated applications, use the
+[.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+To develop and validate this repository, also install:
+
 - PowerShell 7.4 or later
 - Git
 
-PowerShell is required for repository validation scripts only.
 Generated applications do not depend on PowerShell.
 
 ### Installation
@@ -57,6 +57,7 @@ dotnet new install Nerdiq.Templates
 ```
 
 For an unreleased version, follow the local development instructions below.
+
 
 ### Usage
 
@@ -97,7 +98,6 @@ in `ServiceCollectionExtensions`.
 Introduce dedicated services and abstractions as application
 complexity grows.
 
-
 ## Configuration
 
 Configuration uses the standard .NET Generic Host providers, including JSON files, environment variables, development-time User Secrets, and command-line configuration.
@@ -113,6 +113,15 @@ Configuration uses the standard .NET Generic Host providers, including JSON file
 Configuration files are resolved relative to the application binaries rather than the caller's working directory. `DOTNET_ENVIRONMENT` selects the environment; the supplied launch profile selects `Development` for local execution. Launch profiles are development tooling settings, not deployment configuration.
 
 Each generated project receives its own User Secrets ID. Never commit credentials or secrets to source control. User Secrets are intended for local development, not production secret storage.
+
+Local configuration files matching `appsettings.Local.json` or
+`appsettings.*.Local.json` are excluded from the build and publish output
+of generated applications. The template does not add a dedicated
+configuration provider for these files.
+
+Use User Secrets for development and an appropriate secret management
+solution for production. Review application-specific configuration and
+deployment requirements before distributing a generated application.
 
 
 ## Application lifecycle
@@ -160,11 +169,11 @@ Clone the repository and build the template source:
 ```sh
 git clone https://github.com/Joemansland/Nerdiq.Templates.git
 cd Nerdiq.Templates
-dotnet build templates/console/NerdiqConsole.csproj -c Release
-dotnet pack Nerdiq.Templates.csproj -c Release -o artifacts
+dotnet build templates/console/NerdiqConsole.csproj -c Release -warnaserror
+dotnet pack Nerdiq.Templates.csproj -c Release -o artifacts -warnaserror
 ```
 
-Install the resulting package (replace the version if necessary):
+Install the resulting local development package (replace the version if necessary):
 
 ```sh
 dotnet new install artifacts/Nerdiq.Templates.0.1.0.nupkg
@@ -178,22 +187,31 @@ dotnet new uninstall Nerdiq.Templates
 
 ### Automated validation
 
-Run the validation script from the repository root:
+The recommended pre-commit validation runs both the package hardening
+and package identity test suites from the repository root:
 
 ```powershell
-pwsh -NoProfile -File ./scripts/Test-Template.ps1
+pwsh -NoProfile -File ./scripts/Test-PackageHardening.ps1
+pwsh -NoProfile -File ./scripts/Test-PackageIdentity.ps1
 ```
 
-On Windows, the following entry point is also available:
+On Windows, equivalent CMD entry points are available:
 
 ```cmd
-.\scripts\Test-Template.cmd
+.\scripts\Test-PackageHardening.cmd
+.\scripts\Test-PackageIdentity.cmd
 ```
 
-The automated validation covers:
+The Windows wrappers use a shared `Run-PowerShell.cmd` launcher for
+PowerShell availability checks, argument forwarding, and exit code
+propagation.
+
+#### Template validation
+
+`Test-Template.ps1` covers:
 
 - Template source builds with warnings treated as errors.
-- NuGet package creation and content validation.
+- NuGet package creation and strict package content validation.
 - Template installation in an isolated template environment.
 - Application generation using common project naming conventions.
 - Generated project structure and unique User Secrets identifiers.
@@ -202,8 +220,22 @@ The automated validation covers:
 - Startup validation and success and failure exit codes.
 - Separation of diagnostic output and application results.
 - Framework-dependent publishing and published application execution.
+- Exclusion of local configuration files from build and publish outputs.
 
-Successfully validated packages are available in `artifacts/validated/`.
+To run template validation independently:
+
+```powershell
+pwsh -NoProfile -File ./scripts/Test-Template.ps1
+```
+
+On Windows:
+
+```cmd
+.\scripts\Test-Template.cmd
+```
+
+Successfully validated template packages are available in
+`artifacts/validated/`. These are local artifacts, not published releases.
 
 To retain the temporary validation workspace for troubleshooting, use:
 
@@ -211,28 +243,54 @@ To retain the temporary validation workspace for troubleshooting, use:
 pwsh -NoProfile -File ./scripts/Test-Template.ps1 -KeepWorkspace
 ```
 
-### Package hardening validation
+#### Package hardening
 
-Run the extended validation to verify that potentially sensitive and machine-specific files are excluded from the distributable package:
+The packaging project uses an explicit allowlist of distributable files
+rather than including the template directory through a broad wildcard.
+An independent archive content check rejects missing, duplicate, or
+unexpected entries, while allowing the expected NuGet-generated metadata.
 
-```powershell
-pwsh -NoProfile -File ./scripts/Test-PackageHardening.ps1
-```
+`Test-PackageHardening.ps1` creates synthetic files to verify that local,
+generated, and potentially sensitive files are excluded from the template
+package. It includes the complete template validation suite and cleans up
+its test fixtures.
 
-On Windows:
+This complements Git ignore rules; files do not become safe to distribute
+simply because they are excluded from source control.
 
-```cmd
-.\scripts\Test-PackageHardening.cmd
-```
+#### Package identity validation
 
-The package hardening test includes the complete template validation process.
+`Test-PackageIdentity.ps1` executes the actual package identity
+validation logic from the publishing workflow against valid and invalid
+test packages. It checks package identity and version, archive structure,
+and embedded NuSpec metadata, including malformed XML, ambiguous
+metadata, and prohibited DTD processing.
+
+The tests verify that rejected packages do not produce a validated
+publishing path. No NuGet authentication is required to run them.
+
+#### Continuous integration
+
+GitHub Actions runs package hardening and package identity validation
+on Windows, Linux, and macOS. Both suites should pass before changes
+are merged.
 
 
 ## Releasing
 
-Releases are validated and published through GitHub Actions using NuGet Trusted Publishing.
+The GitHub Actions release workflow is designed to validate and publish
+packages using NuGet Trusted Publishing with OpenID Connect.
 
-See the [release guide](docs/releasing.md) for versioning, validation, publishing, and post-release verification.
+Package creation, verification, and publishing are separate jobs.
+The publishing job downloads the previously verified artifact rather than
+rebuilding it. Only that job receives OIDC token permissions.
+
+The workflow also supports a manual dry run from `main` to validate a
+package without authenticating to NuGet or publishing it.
+
+See the [release guide](docs/releasing.md) for versioning, required
+repository configuration, validation, publishing, and post-release
+verification.
 
 
 ## Roadmap
@@ -242,7 +300,9 @@ Planned improvements include configurable dependency injection and logging provi
 
 ## Contributing
 
-Issues and pull requests are welcome. Keep changes focused, preserve the independence of generated applications, and verify that the template package can be installed and used to generate a working project.
+Issues and pull requests are welcome. Keep changes focused, preserve the independence of generated applications, and run both validation suites before submitting changes.
+
+When intentionally adding or removing template files, update the packaging allowlist and the independent package content validation accordingly.
 
 
 ## License

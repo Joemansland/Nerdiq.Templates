@@ -4,6 +4,9 @@ A production-oriented .NET console application with asynchronous execution, depe
 
 ## Getting started
 
+Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+to build and run the application.
+
 Build and run the application:
 
 ```shell
@@ -44,7 +47,15 @@ Configuration sources include:
 - Environment variables
 - Command-line arguments
 
+Later configuration sources override earlier ones.
+
+Use `DOTNET_ENVIRONMENT` to select the environment. The supplied launch
+profile uses `Development` for local execution. Launch profiles are
+development tooling settings, not deployment configuration.
+
 Use `ApplicationOptions` for strongly typed and validated application settings.
+
+### Local development secrets
 
 Store local development secrets using:
 
@@ -52,7 +63,25 @@ Store local development secrets using:
 dotnet user-secrets set "Example:ApiKey" "your-api-key"
 ```
 
+User Secrets are intended for local development only. Use an appropriate
+secret management solution for production.
+
 Never commit credentials or secrets to source control.
+
+### Local configuration files
+
+The project excludes local configuration files matching:
+
+- `appsettings.Local.json`
+- `appsettings.*.Local.json`
+
+These files are not copied to the build or publish output. The application
+does not add a dedicated configuration provider for these local override
+files.
+
+Git ignore rules alone do not prevent files from being included in
+deployment artifacts. Review project-specific configuration and
+publishing requirements when extending the application.
 
 ## Logging
 
@@ -88,4 +117,13 @@ Create a release build for deployment:
 dotnet publish -c Release
 ```
 
-Deploy the published application together with its required configuration files.
+The default publish operation produces a framework-dependent deployment
+that requires the compatible .NET runtime on the target system.
+
+Deploy the contents of the publish directory together with the required
+non-sensitive configuration. Provide production secrets separately
+through the deployment environment or an appropriate secret management
+solution.
+
+Review the published files before distribution and do not include
+credentials, development secrets, or machine-specific configuration.
