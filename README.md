@@ -305,6 +305,15 @@ Issues and pull requests are welcome. Keep changes focused, preserve the indepen
 When intentionally adding or removing template files, update the packaging allowlist and the independent package content validation accordingly.
 
 
+## Security
+
+To report a security vulnerability, please follow the
+[Security Policy](SECURITY.md).
+
+Do not disclose vulnerability details through public issues
+or pull requests before coordinated disclosure.
+
+
 ## License
 
 Licensed under the [MIT License](LICENSE).

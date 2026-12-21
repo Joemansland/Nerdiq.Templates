@@ -57,3 +57,4 @@ Planned initial release: `0.1.0`.
 - Full-length commit SHA pinning for GitHub Actions and disabled checkout credential persistence.
 - Repository and generated application documentation.
 - Design philosophy and release guidelines.
+- Security policy with private vulnerability reporting and coordinated disclosure guidelines.
