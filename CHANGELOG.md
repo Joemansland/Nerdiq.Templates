@@ -5,6 +5,22 @@ All notable changes to Nerdiq.Templates will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/).
 
+## [0.1.1] - 2026-12-25
+
+### Changed
+
+#### Dependencies
+
+- Update Microsoft.Extensions.Hosting from 10.0.0 to 10.0.16.
+- Update Microsoft.Extensions.Options.DataAnnotations from 10.0.0 to 10.0.16.
+
+#### CI/CD
+
+- Update actions/upload-artifact from v4.6.2 to v7.0.2.
+- Update actions/download-artifact from v4.3.0 to v8.0.2.
+- Migrate artifact handling to Node.js 24.
+- Preserve immutable action SHA pinning and existing publishing safeguards.
+
 
 ## [0.1.0] - 2026-12-21
 
